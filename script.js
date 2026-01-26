@@ -30,11 +30,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const phone = formData.get('phone');
             const message = formData.get('message');
 
-            // Here you would typically send the form data to a server
-            // For this example, we'll just log it to the console for testing purposes
-            console.log('Form submitted:', { name, email, phone, message });
-
-            // Show a simple alert (in a real application, you'd want to show a more user-friendly message)
             alert('Thank you for your message! We will get back to you soon.');
 
             // Clear the form
@@ -42,28 +37,162 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Simple image gallery lightbox
-    const galleryItems = document.querySelectorAll('.gallery-item img');
-    galleryItems.forEach(item => {
-        item.addEventListener('click', () => {
-            const lightbox = document.createElement('div');
-            lightbox.id = 'lightbox';
-            document.body.appendChild(lightbox);
+    // Shared modal for featured projects and gallery items
+    const modalOverlay = createModal();
+    const modalImage = modalOverlay.querySelector('.modal img');
+    const modalTitle = modalOverlay.querySelector('.modal-title');
+    const modalDescription = modalOverlay.querySelector('.modal-description');
+    const prevButton = modalOverlay.querySelector('.modal-nav-prev');
+    const nextButton = modalOverlay.querySelector('.modal-nav-next');
+    const modalState = {
+      images: [],
+      index: 0,
+      imageAlt: 'Project image'
+    };
+    let lastFocusedElement = null;
 
-            const img = document.createElement('img');
-            img.src = item.src;
-            
-            const caption = document.createElement('p');
-            caption.textContent = item.alt;
+    function createModal() {
+      let overlay = document.querySelector('.modal-overlay');
 
-            lightbox.appendChild(img);
-            lightbox.appendChild(caption);
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Project details');
+        overlay.tabIndex = -1;
+        overlay.innerHTML = `
+          <div class="modal">
+            <button class="modal-close" aria-label="Close dialog">&times;</button>
+            <div class="modal-media">
+              <button class="modal-nav modal-nav-prev" aria-label="Previous image">&#10094;</button>
+              <img src="" alt="">
+              <button class="modal-nav modal-nav-next" aria-label="Next image">&#10095;</button>
+            </div>
+            <div class="modal-body">
+              <h3 class="modal-title"></h3>
+              <p class="modal-description"></p>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(overlay);
+      }
 
-            lightbox.addEventListener('click', () => {
-                document.body.removeChild(lightbox);
-            });
+      overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) {
+          closeModal();
+        }
+      });
+
+      overlay.querySelector('.modal-close').addEventListener('click', closeModal);
+
+      return overlay;
+    }
+
+    function openModal(data) {
+      const { images, imageAlt, title, description } = data;
+
+      modalState.images = buildImageSet(images);
+      modalState.index = 0;
+      modalState.imageAlt = imageAlt || 'Project image';
+
+      modalTitle.textContent = title || imageAlt || 'Project details';
+      modalDescription.textContent = description || '';
+
+      lastFocusedElement = document.activeElement;
+      modalOverlay.classList.add('show');
+      document.body.style.overflow = 'hidden';
+      modalOverlay.focus();
+
+      document.addEventListener('keydown', handleKeyDown);
+      updateModalImage();
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove('show');
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', handleKeyDown);
+
+      if (lastFocusedElement) {
+        lastFocusedElement.focus();
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        closeModal();
+      } else if (event.key === 'ArrowRight') {
+        goToNext();
+      } else if (event.key === 'ArrowLeft') {
+        goToPrev();
+      }
+    }
+
+    function buildImageSet(imageArray) {
+      return imageArray.filter(src => src);
+    }
+
+    function updateModalImage() {
+      if (!modalState.images.length) return;
+      const src = modalState.images[modalState.index];
+      if (src) {
+        modalImage.src = src;
+        modalImage.alt = modalState.imageAlt || 'Project image';
+      }
+    }
+
+    function goToNext() {
+      if (!modalState.images.length) return;
+      modalState.index = (modalState.index + 1) % modalState.images.length;
+      updateModalImage();
+    }
+
+    function goToPrev() {
+      if (!modalState.images.length) return;
+      modalState.index = (modalState.index - 1 + modalState.images.length) % modalState.images.length;
+      updateModalImage();
+    }
+
+    function extractItemData(item) {
+      const img = item.querySelector('img');
+      const images = [
+        item.getAttribute('data-image-1') || item.getAttribute('data-image') || '',
+        item.getAttribute('data-image-2') || '',
+        item.getAttribute('data-image-3') || '',
+        item.getAttribute('data-image-4') || '',
+        item.getAttribute('data-image-5') || ''
+      ];
+      return {
+        images: images,
+        imageAlt: img?.alt || item.getAttribute('data-title') || 'Project image',
+        title: item.getAttribute('data-title') || item.querySelector('h3')?.textContent?.trim() || img?.alt || '',
+        description: item.getAttribute('data-description') || item.querySelector('p')?.textContent?.trim() || ''
+      };
+    }
+
+    function bindModalTriggers() {
+      const clickableItems = document.querySelectorAll('.project-item, .gallery-item');
+
+      clickableItems.forEach((item) => {
+        item.setAttribute('role', 'button');
+        item.setAttribute('tabindex', '0');
+
+        const openItemModal = () => openModal(extractItemData(item));
+
+        item.addEventListener('click', openItemModal);
+        item.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openItemModal();
+          }
         });
-    });
+      });
+    }
+
+    prevButton.addEventListener('click', goToPrev);
+    nextButton.addEventListener('click', goToNext);
+
+    bindModalTriggers();
 
     // Testimonial slider
     const testimonials = document.querySelectorAll('.testimonial-item');
